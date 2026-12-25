@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Living Dex</title>
+<meta name="description" content="Living dex tracker with box positions">
+<meta name="theme-color" content="#0b6b66">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Living Dex</h1>
+    <div class="seg" role="group" aria-label="Which dex">
+      <button data-dex="0" aria-pressed="true">Normal</button><button data-dex="1" aria-pressed="false">Shiny</button>
+    </div>
+    <button id="sync" class="plain" title="Sync now">Sync</button>
+  </div>
+  <div class="prog"><div id="fill"></div></div>
+  <div class="bar small"><span id="count"></span><span id="state" role="status"></span></div>
+  <nav aria-label="Views">
+    <button data-view="boxes" aria-pressed="true">Boxes</button>
+    <button data-view="list" aria-pressed="false">Search</button>
+    <button data-view="stats" aria-pressed="false">Progress</button>
+    <button data-view="settings" aria-pressed="false">Settings</button>
+  </nav>
+</header>
+<div id="layout">
+  <main>
+    <section id="v-boxes">
+      <div class="row">
+        <button id="prev" aria-label="Previous box">&#8249;</button>
+        <select id="jump" aria-label="Go to box"></select>
+        <button id="next" aria-label="Next box">&#8250;</button>
+      </div>
+      <div id="boxes"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <section id="v-list" hidden>
+      <input id="q" type="search" placeholder="Name, form or dex number" aria-label="Search" autocomplete="off">
+      <div class="row wrap">
+        <select id="fs" aria-label="Status"></select>
+        <select id="fg" aria-label="Generation"></select>
+        <select id="fa" aria-label="In the dex of"></select>
+      </div>
+      <p id="found" class="muted" role="status"></p>
+      <ul id="results"></ul>
+      <button id="more" hidden>Show more</button>
+    </section>
+    <section id="v-stats" hidden></section>
+    <section id="v-settings" hidden>
+      <h2>Google Sheet</h2>
+      <p class="muted">Saved only on this device.</p>
+      <label for="url">Script URL</label>
+      <input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+      <label for="key">Secret key</label>
+      <input id="key" type="password" autocomplete="off">
+      <button id="save" class="main">Save and connect</button>
+      <p id="msg" role="status"></p>
+      <h2>Boxes in HOME</h2>
+      <div class="two">
+        <div><label for="b0">Normal dex starts at box</label><input id="b0" type="number" min="1" max="200" inputmode="numeric"></div>
+        <div><label for="b1">Shiny dex starts at box</label><input id="b1" type="number" min="1" max="200" inputmode="numeric"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="g0"> Normal dex leaves empty slots so each generation starts a new box</label>
+      <label class="check"><input type="checkbox" id="g1"> Shiny dex leaves empty slots so each generation starts a new box</label>
+      <p id="bmsg" class="err" role="status"></p>
+      <h2>Offline sprites</h2>
+      <p class="muted">Sprites you have seen are kept automatically. This saves all of them.</p>
+      <button id="dl">Save all sprites</button> <span id="dlmsg" class="muted" role="status"></span>
+    </section>
+  </main>
+  <aside id="detail" hidden aria-label="Selected Pokémon"></aside>
+</div>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<!--DATA-->
+<script src="sprites.js"></script>
+<script src="games.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
