@@ -48,6 +48,11 @@ function pos(r,d=dex){const s=slotOf(r,d)-1,p=s%30;return{b:Math.floor(s/30),box
 const nBoxes=()=>rows.length?pos(rows[rows.length-1]).b+1:0;
 const spriteFor=(r,d=dex)=>{const s=(window.SPRITES||{})[r.key];return s?SPR+(d?s[1]:s[0])+'.png':''};
 
+function serebii(r){ // built from the key, because a dex number in the sheet can be wrong
+  const name=r.key.toLowerCase().replace(/(-\d+)?(-[a-f])?$/,''),gen=(window.GEN8ONLY||[]).includes(name)?8:9;
+  const page=name.replace(/\s/g,'').replace('♀','f').replace('♂','m').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return{gen,url:`https://www.serebii.net/pokedex-${gen===9?'sv':'swsh'}/${page}/`}}
+
 /* ---------- small DOM helpers (sheet text is never used as HTML) ---------- */
 function el(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){if(k==='class')e.className=props[k];else if(k in e&&!k.startsWith('aria'))e[k]=props[k];else e.setAttribute(k,props[k])}
   e.append(...kids.filter(x=>x!=null&&x!==''));return e}
@@ -164,7 +169,7 @@ function drawDetail(){
   if(a.contains(document.activeElement)&&document.activeElement.id==='note'&&a.dataset.k===dex+sel)return;
   a.dataset.k=dex+sel;
   const x=rec(dex,r.key),p=pos(r),c=cls(x.s),raw=norm(x.s);
-  const who=r.name+(r.gd?' '+r.gd:'');
+  const web=serebii(r),who=r.name+(r.gd?' '+r.gd:'');
   const note=el('input',{id:'note',value:x.n||'',maxLength:200,placeholder:'e.g. on my team in Violet'});
   note.onchange=()=>edit([{d:dex,k:r.key,set:{n:note.value.trim()}}],'Note saved');
   const game=el('select',{id:'game'},el('option',{value:''},'Not in a game'),...GAMES.map(g=>el('option',{value:g},g)));
@@ -175,6 +180,7 @@ function drawDetail(){
     el('div',{class:'dh'},pic(r),el('div',{},el('h2',{},r.name),el('p',{},`#${r.dex}${r.label?' · '+r.label:''}${dex?' · shiny':''}`)),el('button',{class:'plain','aria-label':'Close',onclick:()=>pick(null)},'Close')),
     el('div',{class:'pos'},`Box ${p.box}, row ${p.row}, column ${p.col}`),
     el('div',{class:'opts',role:'group','aria-label':'Status'},...STATUS.map(s=>el('button',{'aria-pressed':String(raw===s.v||(s.v==='0'&&['v','sv','za'].includes(raw))||(s.v==='1'&&c==='miss')),onclick:()=>edit([{d:dex,k:r.key,set:{s:s.v}}],`${who}: ${s.t}`)},s.t))),
+    el('a',{class:'web',href:web.url,target:'_blank',rel:'noopener'},`Moves and details on Serebii (Gen ${web.gen})`),
     el('label',{htmlFor:'game'},'Currently in a game'),game,
     el('label',{htmlFor:'note'},'Note'),note,
     el('p',{class:'dex'},av?'Regional dex: '+av:'Not in any of the Switch regional dexes.'));
