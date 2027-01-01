@@ -136,7 +136,7 @@ function drawBoxes(){
   if(!n){w.append(el('p',{},'Connect your Google Sheet in Settings to see your boxes.'));$('jump').replaceChildren();return}
   box=Math.max(0,Math.min(box,n-1));
   const by=byBox();
-  $('jump').replaceChildren(...by.map((b,i)=>el('option',{value:i,selected:i===box},boxName(b)+(b.length&&!isCostume(b[0])?`: ${b[0].name} to ${b[b.length-1].name}`:''))));
+  $('jump').replaceChildren(...by.map((b,i)=>el('option',{value:i,selected:i===box},boxName(b))));
   $('jump').value=box;$('prev').disabled=box===0;$('next').disabled=box===n-1;
   const show=Math.min(perView(),n-box);w.style.setProperty('--n',perView());
   for(let i=box;i<box+show;i++){
