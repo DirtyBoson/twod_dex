@@ -41,11 +41,27 @@ function setRows(list){
   });
   rows.forEach(r=>{r.label=[r.form,r.gd].filter(Boolean).join(', ');r.find=norm(r.name+' '+r.label+' '+r.dex)
     .normalize('NFD').replace(/[\u0300-\u036f]/g,'')});
+  // r.at: place counted from 0, 30 per page, [boxes filled without gaps, boxes as in the sheet].
+  // Costume Pikachu are not in the HOME boxes, so they get a first page of their own and leave no box behind.
+  const costume=rows.filter(isCostume),boxed=rows.filter(r=>!isCostume(r)),lead=costume.length?30:0,sheetBox=r=>Math.floor((r.slot-1)/30);
+  const used=new Set(boxed.map(sheetBox)),gone=[...new Set(costume.map(sheetBox))].filter(b=>!used.has(b));
+  costume.forEach((r,i)=>r.at=[i,i]);
+  boxed.forEach((r,i)=>r.at=[lead+i,lead+r.slot-1-30*gone.filter(b=>b<sheetBox(r)).length]);
 }
+const isCostume=r=>/^pikachu-\d/.test(r.key);
+const REGION={1:['Kanto',1,151],2:['Johto',152,251],3:['Hoenn',252,386],4:['Sinnoh',387,493],5:['Unova',494,649],6:['Kalos',650,721],7:['Alola',722,809],8:['Galar',810,898],8.5:['Hisui',899,905],9:['Paldea',906,9999]};
+function boxName(list){ // "1-25 Kanto". Regional forms keep an old number, so they don't count towards the range
+  if(!list.length)return'Empty box';if(isCostume(list[0]))return'Pikachu costumes';
+  const native=r=>r.dex>=REGION[r.gen][1]&&r.dex<=REGION[r.gen][2];if(list.some(native))list=list.filter(native);
+  return[...new Set(list.map(r=>r.gen))].map(g=>{
+    const name=REGION[g][0],l=list.filter(r=>r.gen===g).map(r=>+r.dex).filter(Boolean);
+    if(!l.length)return name;const a=Math.min(...l),b=Math.max(...l);return(a===b?a:a+'-'+b)+' '+name}).join(', ')}
 const genName=g=>g===8.5?'Hisui':'Gen '+g;
-const slotOf=(r,d=dex)=>cfg.gaps[d]?r.slot:r.i+1;
-function pos(r,d=dex){const s=slotOf(r,d)-1,p=s%30;return{b:Math.floor(s/30),box:Math.floor(s/30)+cfg.first[d],row:Math.floor(p/6)+1,col:p%6+1,p}}
+function pos(r,d=dex){const s=r.at[cfg.gaps[d]?1:0],p=s%30;return{b:Math.floor(s/30),row:Math.floor(p/6)+1,col:p%6+1,p}}
 const nBoxes=()=>rows.length?pos(rows[rows.length-1]).b+1:0;
+function byBox(){const by=Array.from({length:nBoxes()},()=>[]);rows.forEach(r=>by[pos(r).b].push(r));return by}
+const fromGo=s=>norm(s)==='g';
+const goMark=()=>el('span',{class:'gomark','aria-hidden':'true'},'G');
 const spriteFor=(r,d=dex)=>{const s=(window.SPRITES||{})[r.key];return s?SPR+(d?s[1]:s[0])+'.png':''};
 
 function serebii(r){ // built from the key, because a dex number in the sheet can be wrong
@@ -119,8 +135,8 @@ function drawBoxes(){
   const n=nBoxes(),w=$('boxes');w.replaceChildren();
   if(!n){w.append(el('p',{},'Connect your Google Sheet in Settings to see your boxes.'));$('jump').replaceChildren();return}
   box=Math.max(0,Math.min(box,n-1));
-  const by=Array.from({length:n},()=>[]);rows.forEach(r=>by[pos(r).b].push(r));
-  $('jump').replaceChildren(...by.map((b,i)=>el('option',{value:i,selected:i===box},`Box ${i+cfg.first[dex]}`+(b.length?`: ${b[0].name} to ${b[b.length-1].name}`:': empty'))));
+  const by=byBox();
+  $('jump').replaceChildren(...by.map((b,i)=>el('option',{value:i,selected:i===box},boxName(b))));
   $('jump').value=box;$('prev').disabled=box===0;$('next').disabled=box===n-1;
   const show=Math.min(perView(),n-box);w.style.setProperty('--n',perView());
   for(let i=box;i<box+show;i++){
@@ -128,11 +144,12 @@ function drawBoxes(){
     slots.forEach(r=>{
       if(!r)return g.append(el('div',{class:'empty'}));
       const a=rec(dex,r.key),c=cls(a.s);
-      const b=el('button',{class:'slot s-'+c,'aria-pressed':String(sel===r.key),title:`#${r.dex} ${r.name}${r.label?' ('+r.label+')':''}`,'aria-label':`${r.name} ${r.label}, ${CLS[c]}${a.g?', currently in '+a.g:''}`},pic(r));
+      const b=el('button',{class:'slot s-'+c,'aria-pressed':String(sel===r.key),title:`#${r.dex} ${r.name}${r.label?' ('+r.label+')':''}`,'aria-label':`${r.name} ${r.label}, ${CLS[c]}${fromGo(a.s)?', from GO':''}${a.g?', currently in '+a.g:''}`},pic(r));
+      if(fromGo(a.s))b.append(goMark());
       if(a.g)b.append(el('span',{class:'tag'},TAG[a.g]||a.g));
       b.onclick=()=>pick(r.key);g.append(b)});
     const got=by[i].filter(r=>cls(rec(dex,r.key).s)==='home').length;
-    const sec=el('div',{},el('div',{class:'boxhead'},el('h2',{},'HOME box '+(i+cfg.first[dex])),el('span',{},`Sheet box ${i+1}, ${got} of ${by[i].length} in HOME`)),g);
+    const sec=el('div',{},el('div',{class:'boxhead'},el('h2',{},boxName(by[i])),el('span',{},`${got} of ${by[i].length} in HOME`)),g);
     const left=by[i].filter(r=>cls(rec(dex,r.key).s)!=='home');
     if(left.length)sec.append(el('button',{class:'boxact',onclick:()=>edit(left.map(r=>({d:dex,k:r.key,set:{s:'0'}})),`${left.length} marked as in HOME`)},`Mark the other ${left.length} as in HOME`));
     w.append(sec);
@@ -146,12 +163,12 @@ function filtered(){
     if(g&&String(r.gen)!==g)return false;if(a==='zabase'?!r.zaBase:a!==''&&!r.av[+a])return false;return true});
 }
 function drawList(){
-  const f=filtered();$('found').textContent=`${f.length} found`;
+  const f=filtered(),names=byBox().map(boxName);$('found').textContent=`${f.length} found`;
   $('results').replaceChildren(...f.slice(0,limit).map(r=>{const p=pos(r),x=rec(dex,r.key),c=cls(x.s);
     return el('li',{},el('button',{'aria-pressed':String(sel===r.key),onclick:()=>pick(r.key)},
-      el('span',{class:'ic s-'+c},pic(r,'#'+r.dex)),
-      el('span',{class:'nm'},`#${r.dex} ${r.name}`,el('small',{},[r.label,CLS[c],x.g&&'now in '+x.g].filter(Boolean).join(' · '))),
-      el('span',{class:'ps'},'Box '+p.box,el('small',{},`row ${p.row}, col ${p.col}`))))}));
+      el('span',{class:'ic s-'+c},pic(r,'#'+r.dex),fromGo(x.s)?goMark():null),
+      el('span',{class:'nm'},`#${r.dex} ${r.name}`,el('small',{},[r.label,CLS[c]+(fromGo(x.s)?', from GO':''),x.g&&'now in '+x.g].filter(Boolean).join(' · '))),
+      el('span',{class:'ps'},names[p.b],el('small',{},`row ${p.row}, col ${p.col}`))))}));
   $('more').hidden=f.length<=limit;
 }
 function drawStats(){
@@ -178,7 +195,7 @@ function drawDetail(){
   const av=r.av.map((v,i)=>v?`${DEXES[i]} (${v})`:'').filter(Boolean).join(', ');
   a.replaceChildren(
     el('div',{class:'dh'},pic(r),el('div',{},el('h2',{},r.name),el('p',{},`#${r.dex}${r.label?' · '+r.label:''}${dex?' · shiny':''}`)),el('button',{class:'plain','aria-label':'Close',onclick:()=>pick(null)},'Close')),
-    el('div',{class:'pos'},`Box ${p.box}, row ${p.row}, column ${p.col}`),
+    el('div',{class:'pos'},`${boxName(byBox()[p.b])}, row ${p.row}, column ${p.col}`),
     el('div',{class:'opts',role:'group','aria-label':'Status'},...STATUS.map(s=>el('button',{'aria-pressed':String(raw===s.v||(s.v==='0'&&['v','sv','za'].includes(raw))||(s.v==='1'&&c==='miss')),onclick:()=>edit([{d:dex,k:r.key,set:{s:s.v}}],`${who}: ${s.t}`)},s.t))),
     el('a',{class:'web',href:serebii(r),target:'_blank',rel:'noopener'},'Serebii page'),
     el('label',{htmlFor:'game'},'Currently in a game'),game,
@@ -205,10 +222,8 @@ $('save').onclick=async()=>{
   cfg.url=u;cfg.key=k;store.set('cfg',cfg);m.className='';m.textContent='Connecting…';
   const er=await sync();m.className=er?'err':'';m.textContent=er||`Connected, ${rows.length} Pokémon loaded.`};
 function boxSettings(){
-  const v=[0,1].map(i=>+$('b'+i).value);
-  if(v.some(x=>!Number.isInteger(x)||x<1||x>200))return $('bmsg').textContent='Box numbers go from 1 to 200.';
-  $('bmsg').textContent='';cfg.first=v;cfg.gaps=[0,1].map(i=>$('g'+i).checked);store.set('cfg',cfg);draw()}
-['b0','b1','g0','g1'].forEach(i=>$(i).onchange=boxSettings);
+  cfg.gaps=[0,1].map(i=>$('g'+i).checked);store.set('cfg',cfg);draw()}
+['g0','g1'].forEach(i=>$(i).onchange=boxSettings);
 $('dl').onclick=async()=>{
   if(!('caches'in window))return $('dlmsg').textContent='Not available in this browser.';
   if(!rows.length)return $('dlmsg').textContent='Connect the sheet first.';
@@ -223,8 +238,8 @@ const opt=(id,l)=>$(id).replaceChildren(...l.map(([v,t])=>el('option',{value:v},
 opt('fs',[['','Any status'],['nothome','Not in HOME'],['miss','Missing'],['anygo','In GO, any'],['go','In GO, missing in HOME'],['ready','In GO, ready to move'],['susan',"In Susan's GO"],['home','In HOME'],['game','Currently in a game']]);
 opt('fg',[['','Any generation'],...[1,2,3,4,5,6,7,8,8.5,9].map(g=>[g,genName(g)])]);
 opt('fa',[['','In any dex'],...DEXES.map((d,i)=>[i,d+' dex']),['zabase','Legends: Z-A, no DLC']]);
-$('legend').append(...Object.entries(CLS).map(([c,t])=>el('span',{},el('i',{class:'s-'+c}),t)));
-$('url').value=cfg.url;$('key').value=cfg.key;[0,1].forEach(i=>{$('b'+i).value=cfg.first[i];$('g'+i).checked=cfg.gaps[i]});
+$('legend').append(...Object.entries(CLS).map(([c,t])=>el('span',{},el('i',{class:'s-'+c}),t)),el('span',{},goMark(),'In HOME, from GO'));
+$('url').value=cfg.url;$('key').value=cfg.key;[0,1].forEach(i=>{$('g'+i).checked=cfg.gaps[i]});
 const saved=DEMO||store.get('data',null);if(!DEMO){pending=store.get('pending',{});dex=store.get('dex',0)}
 if(saved){setRows(saved.rows);server=saved.server}
 if(!DEMO&&!cfg.url)view='settings';
