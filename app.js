@@ -244,4 +244,7 @@ const saved=DEMO||store.get('data',null);if(!DEMO){pending=store.get('pending',{
 if(saved){setRows(saved.rows);server=saved.server}
 if(!DEMO&&!cfg.url)view='settings';
 draw();
-if(!DEMO){if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();sync()}
+if(!DEMO){if('serviceWorker'in navigator){const sw=navigator.serviceWorker,had=!!sw.controller; // show an update as soon as it is ready
+  sw.register('sw.js',{updateViaCache:'none'}).then(g=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)g.update().catch(()=>{})})).catch(()=>{});
+  sw.addEventListener('controllerchange',()=>{if(had&&!/INPUT|SELECT/.test(document.activeElement.tagName))location.reload()})}
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();sync()}
